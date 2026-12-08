@@ -46,6 +46,6 @@ public interface TokenRedefinicaoRepository extends JpaRepository<TokenRedefinic
     void invalidarPendentes(@Param("usuarioId") UUID usuarioId, @Param("agora") OffsetDateTime agora);
 
     @Modifying
-    @Query("DELETE FROM TokenRedefinicaoSenha t WHERE t.expiraEm < :limite")
+    @Query("DELETE FROM TokenRedefinicao t WHERE t.expiraEm < :limite")
     int apagarVencidosAntesDe(@Param("limite") OffsetDateTime limite);
 }

@@ -106,6 +106,12 @@ public class AnuncioDeVagasService {
                                 .toList();
         }
 
+        public AnuncioDeVagasDTO buscarPorId(UUID id) {
+                AnuncioDeVagas anuncio = anuncioDeVagasRepository.findById(id)
+                                .orElseThrow(AnuncioNotFoundException::new);
+                return AnuncioDeVagasDTO.fromEntity(anuncio);
+        }
+
         @Transactional
         public void desativarAnuncio(UUID anuncioId) {
                 this.anuncioDeVagasRepository.findById(anuncioId).ifPresentOrElse(anuncio -> {

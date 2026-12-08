@@ -13,9 +13,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.mnb.aea.domain.model.Area;
 import com.mnb.aea.domain.model.Cidade;
+import com.mnb.aea.domain.usuario.OutboxUsuario;
+import com.mnb.aea.domain.usuario.OutboxUsuarioEventType;
+import com.mnb.aea.domain.usuario.OutboxUsuarioStatus;
 import com.mnb.aea.domain.usuario.Usuario;
 import com.mnb.aea.domain.model.Candidato;
 import com.mnb.aea.domain.dto.CandidatoDTO;
+import com.mnb.aea.domain.dto.UsuarioEventoDTO;
 import com.mnb.aea.domain.model.AdminAction;
 import com.mnb.aea.repository.AreaRepository;
 import com.mnb.aea.domain.usuario.UsuarioRole;
@@ -23,6 +27,10 @@ import com.mnb.aea.domain.model.LogAminAction;
 import com.mnb.aea.domain.dto.AlterarSenhaDTO;
 import com.mnb.aea.repository.CidadeRepository;
 import com.mnb.aea.repository.UsuarioRepository;
+import com.mnb.aea.utils.Redefinicao;
+
+import tools.jackson.databind.ObjectMapper;
+
 import com.mnb.aea.repository.CandidatoRepository;
 import com.mnb.aea.exceptions.CPFJaExisteException;
 import com.mnb.aea.domain.dto.CandidatoCadastroDTO;
@@ -30,35 +38,45 @@ import com.mnb.aea.domain.dto.CandidatoAtualizarDTO;
 import com.mnb.aea.exceptions.EmailJaExisteExcpetion;
 import com.mnb.aea.exceptions.UsuarioNotFoundException;
 import com.mnb.aea.repository.LogDesativacaoRepository;
+import com.mnb.aea.repository.OutboxUsuarioRepository;
 import com.mnb.aea.domain.dto.CandidatoAtualizarPorUsuarioIdDTO;
 
 @Service
 public class CandidatoService {
 
+    private final ObjectMapper objectMapper;
     private final AreaRepository areaRepository;
     private final PasswordEncoder passwordEncoder;
     private final CidadeRepository cidadeRepository;
     private final UsuarioRepository usuarioRepository;
     private final CandidatoRepository candidatoRepository;
     private final LogDesativacaoRepository logDesativacaoRepository;
+    private final OutboxUsuarioRepository outboxUsuarioRepository;
 
     public CandidatoService(
+        ObjectMapper objectMapper,
         AreaRepository areaRepository,
         CidadeRepository cidadeRepository,
         UsuarioRepository usuarioRepository,
         CandidatoRepository candidatoRepository,
             LogDesativacaoRepository logDesativacaoRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            OutboxUsuarioRepository outboxUsuarioRepository) {
+        this.objectMapper = objectMapper;
                 this.areaRepository = areaRepository;
                 this.passwordEncoder = passwordEncoder;
                 this.cidadeRepository = cidadeRepository;
                 this.usuarioRepository = usuarioRepository;
                 this.candidatoRepository = candidatoRepository;
         this.logDesativacaoRepository = logDesativacaoRepository;
+        this.outboxUsuarioRepository = outboxUsuarioRepository;
     }
 
     @Transactional
     public CandidatoDTO cadastrar(CandidatoCadastroDTO dto) {
+
+                OffsetDateTime agora = OffsetDateTime.now(ZoneOffset.UTC);
+
 
         if (!validacaoCpf(dto.cpf())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CPF inválido");
@@ -97,6 +115,21 @@ public class CandidatoService {
                 area,
                 // dto.curriculoUrl(),
                 OffsetDateTime.now(ZoneOffset.UTC));
+        
+        String payload = objectMapper.writeValueAsString(new UsuarioEventoDTO(usuario.getNome(), usuario.getEmail(),
+                "", agora));
+
+         // o envio do e-mail continua pelo outbox, como você já tinha
+        OutboxUsuario outboxUsuario = new OutboxUsuario();
+        outboxUsuario.setAggregateId(usuario.getId());
+        outboxUsuario.setEventType(
+
+       OutboxUsuarioEventType.EMAIL_DE_BOAS_VINDAS );
+        outboxUsuario.setEmail(usuario.getEmail());
+        outboxUsuario.setPayload(payload);
+        //outboxUsuario.setToken(token);
+        outboxUsuario.setStatus(OutboxUsuarioStatus.PENDENTE);
+        outboxUsuarioRepository.save(outboxUsuario);
 
         Candidato salvo = candidatoRepository.save(candidato);
         return CandidatoDTO.fromEntity(salvo);

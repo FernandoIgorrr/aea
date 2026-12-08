@@ -5,7 +5,7 @@ import java.time.OffsetDateTime;
 public record UsuarioEventoDTO(
         String nome,
         String email,
-        String linkDeRedefinicao,
+        String link,
         OffsetDateTime createdAt
 ) {
 }

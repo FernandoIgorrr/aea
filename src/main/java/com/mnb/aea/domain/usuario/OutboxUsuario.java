@@ -48,6 +48,6 @@ public class OutboxUsuario {
     @Column(name = "payload", columnDefinition = "TEXT")
     private String payload;
 
-    @Column(length = 100)
-    private String token;
+    /* @Column(length = 100)
+    private String token; */
 }

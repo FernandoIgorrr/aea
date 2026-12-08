@@ -1,5 +1,6 @@
 package com.mnb.aea.service;
 
+import com.mnb.aea.domain.dto.CandidaturaParaListarDTO;
 import com.mnb.aea.domain.model.AnuncioDeVagas;
 import com.mnb.aea.domain.model.Candidato;
 import com.mnb.aea.domain.model.Candidatura;
@@ -7,15 +8,20 @@ import com.mnb.aea.domain.model.CandidaturaApagada;
 import com.mnb.aea.domain.usuario.Usuario;
 import com.mnb.aea.exceptions.AnuncioNotFoundException;
 import com.mnb.aea.exceptions.CandidatoNotFoundException;
+import com.mnb.aea.exceptions.CandidaturaInativaException;
+import com.mnb.aea.exceptions.ErroAoApagarCurriculoException;
+import com.mnb.aea.exceptions.ErroAoSalvarCurriculoException;
 import com.mnb.aea.repository.AnuncioDeVagasRepository;
 import com.mnb.aea.repository.CandidatoRepository;
 import com.mnb.aea.repository.CandidaturaApagadaRepository;
 import com.mnb.aea.repository.CandidaturaRepository;
+import com.mnb.aea.utils.ArmazenamentoDeArquivos;
 
 import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -29,9 +35,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
-
+import java.util.stream.Collectors;
 
 @Service
 public class CandidaturaService {
@@ -42,6 +50,7 @@ public class CandidaturaService {
     private final AnuncioDeVagasRepository vagaRepository;
     private final CandidatoRepository candidatoRepository;
     private final CandidaturaApagadaRepository candidaturaApagadaRepository;
+    private final ArmazenamentoDeArquivos armazenamento;
 
     // Pasta onde os currículos serão salvos localmente no servidor
     @Value("${DIRETORIO_UPLOAD}")
@@ -50,53 +59,68 @@ public class CandidaturaService {
     public CandidaturaService(CandidaturaRepository candidaturaRepository,
             AnuncioDeVagasRepository vagaRepository,
             CandidatoRepository candidatoRepository,
-            CandidaturaApagadaRepository candidaturaApagadaRepository) {
+            CandidaturaApagadaRepository candidaturaApagadaRepository,
+            ArmazenamentoDeArquivos armazenamento) {
         this.candidaturaRepository = candidaturaRepository;
         this.vagaRepository = vagaRepository;
         this.candidatoRepository = candidatoRepository;
         this.candidaturaApagadaRepository = candidaturaApagadaRepository;
+        this.armazenamento = armazenamento;
     }
 
     @Transactional
-    public Candidatura cadastrar(UUID anuncioVagaId, MultipartFile arquivoPdf, Authentication authentication)
-            throws IOException {
+    public void cadastrar(Usuario usuarioLogado, UUID anuncioId, MultipartFile curriculo) {
+        // 400, e não 403, para o front não confundir com "sessão expirada"
+        Candidato candidato = candidatoRepository.findByUsuarioId(usuarioLogado.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Somente candidatos podem se candidatar"));
 
-        Usuario usuarioLogado = (Usuario) authentication.getPrincipal();
-
-        UUID usuarioId = usuarioLogado.getId();
-
-        // 1. Validar se a vaga e o candidato existem
-        AnuncioDeVagas vaga = vagaRepository.findById(anuncioVagaId)
+        AnuncioDeVagas anuncio = vagaRepository.findById(anuncioId)
                 .orElseThrow(AnuncioNotFoundException::new);
-
-        Candidato candidato = candidatoRepository.findByUsuarioId(usuarioId)
-                .orElseThrow(CandidatoNotFoundException::new);
-
-        // 2. Garantir que a pasta de uploads existe
-        Path caminhoDiretorio = Paths.get(diretorioUpload);
-        if (!Files.exists(caminhoDiretorio)) {
-            Files.createDirectories(caminhoDiretorio);
+        if (!Boolean.TRUE.equals(anuncio.getAtivo())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Esta vaga não está mais aberta");
         }
 
-        // 3. Gerar um nome único para o arquivo para evitar conflitos (ex:
-        // IDvaga_IDcandidato_nomeoriginal.pdf)
-        String nomeOriginal = arquivoPdf.getOriginalFilename();
-        String nomeArquivoUnico = UUID.randomUUID() + "_" + nomeOriginal;
+        if (candidaturaRepository.existsByCandidatoIdAndAnuncioDeVagasId(candidato.getId(), anuncioId)) {
+            throw new CandidaturaInativaException();
+        }
+        // 1º sobe o arquivo (o salvar já valida que é PDF)
+        String chave;
+        try {
+            chave = armazenamento.salvar(curriculo);
+        } catch (IOException e) {
+            throw new ErroAoSalvarCurriculoException();
+        }
 
-        Path caminhoCompleto = caminhoDiretorio.resolve(nomeArquivoUnico);
-        
-        log.warn("Caminho do currículo {}", caminhoCompleto);
+        // Se o banco falhar daqui em diante, apaga o arquivo para ele não ficar órfão
+        // no bucket.
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != TransactionSynchronization.STATUS_COMMITTED) {
 
-        // 4. Copiar o arquivo recebido para a pasta física do servidor
-        Files.copy(arquivoPdf.getInputStream(), caminhoCompleto, StandardCopyOption.REPLACE_EXISTING);
+                    try {
+                        armazenamento.apagar(chave);
+                    } catch (Exception e) {
+                        throw new ErroAoApagarCurriculoException();
+                    }
+                }
+            }
+        });
 
-        // 5. Definir a URL ou caminho que será salvo no banco de dados
-        String urlOuCaminho = diretorioUpload + nomeArquivoUnico;
+        Candidatura candidatura = new Candidatura();
+        candidatura.setCandidato(candidato);
+        candidatura.setAnuncioDeVagas(anuncio);
+        candidatura.setCurriculoUrl(chave);
+        candidatura.setCriadoEm(OffsetDateTime.now(ZoneOffset.UTC));
 
-        // 6. Criar e salvar a entidade Candidatura
-        Candidatura candidatura = new Candidatura(null, vaga, candidato, urlOuCaminho, null);
+        try {
+            candidaturaRepository.saveAndFlush(candidatura);
+        } catch (DataIntegrityViolationException e) {
+            // dois cliques ao mesmo tempo: quem perdeu a corrida cai aqui
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Você já se candidatou a esta vaga");
+        }
 
-        return candidaturaRepository.save(candidatura);
     }
 
     @Transactional(readOnly = true)
@@ -114,11 +138,10 @@ public class CandidaturaService {
         String caminhoDoCurriculo = candidatura.getCurriculoUrl();
 
         CandidaturaApagada candidaturaApagada = new CandidaturaApagada(
-            candidatura.getId(),
-            candidatura.getAnuncioDeVagas(),
-            candidatura.getCandidato(),
-           null
-        );
+                candidatura.getId(),
+                candidatura.getAnuncioDeVagas(),
+                candidatura.getCandidato(),
+                null);
 
         candidaturaApagadaRepository.save(candidaturaApagada);
         candidaturaRepository.delete(candidatura);
@@ -140,7 +163,13 @@ public class CandidaturaService {
             Files.deleteIfExists(Path.of(caminho));
         } catch (IOException e) {
             // a candidatura já foi apagada; fica o registro para limpar o arquivo depois
-           log.warn("Não foi possível apagar o currículo {}", caminho, e);
+            log.warn("Não foi possível apagar o currículo {}", caminho, e);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public List<CandidaturaParaListarDTO> listarCandidaturasPorAnuncio(UUID anuncioId) {
+        return candidaturaRepository.findByAnuncioDeVagasId(anuncioId).stream()
+                .map(CandidaturaParaListarDTO::fromEntity).toList();
     }
 }

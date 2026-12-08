@@ -47,6 +47,11 @@ public class AnuncioDeVagasController {
     public List<AnuncioDeVagasDTO> listarVagasInativas() {
         return anuncioDeVagasService.listarVagasInativas();
     }
+
+    @GetMapping("/{id}")
+    public AnuncioDeVagasDTO buscarPorId(@PathVariable UUID id) {
+        return anuncioDeVagasService.buscarPorId(id);
+    }
     
     @PatchMapping("/{anuncioId}/desativar") // Rota final: PATCH /anuncios/{id}/desativar
     public ResponseEntity<Void> desativarAnuncio(@PathVariable UUID anuncioId) {

@@ -27,25 +27,27 @@ public class UsuarioService {
 
     private static final long VALIDADE_DO_LINK_EM_MINUTOS = 5;
 
-    private final OutboxUsuarioRepository outboxUsuarioRepository;
-    private final UsuarioRepository usuarioRepository;
     private final TokenService tokenService;
-    private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
+    private final PasswordEncoder passwordEncoder;
+    private final UsuarioRepository usuarioRepository;
+    private final OutboxUsuarioRepository outboxUsuarioRepository;
     private final TokenRedefinicaoRepository tokenRedefinicaoRepository;
 
-    public UsuarioService(OutboxUsuarioRepository outboxUsuarioRepository,
-            UsuarioRepository usuarioRepository,
-            TokenRedefinicaoRepository tokenRedefinicaoRepository,
-            TokenService tokenService,
-            PasswordEncoder passwordEncoder,
-            ObjectMapper objectMapper) {
-        this.outboxUsuarioRepository = outboxUsuarioRepository;
-        this.usuarioRepository = usuarioRepository;
-        this.tokenRedefinicaoRepository = tokenRedefinicaoRepository;
+    public UsuarioService(
+        TokenService tokenService,
+        ObjectMapper objectMapper,
+        PasswordEncoder passwordEncoder,
+        UsuarioRepository usuarioRepository,
+        OutboxUsuarioRepository outboxUsuarioRepository,
+        TokenRedefinicaoRepository tokenRedefinicaoRepository
+    ) {
         this.tokenService = tokenService;
-        this.passwordEncoder = passwordEncoder;
         this.objectMapper = objectMapper;
+        this.passwordEncoder = passwordEncoder;
+        this.usuarioRepository = usuarioRepository;
+        this.outboxUsuarioRepository = outboxUsuarioRepository;
+        this.tokenRedefinicaoRepository = tokenRedefinicaoRepository;
     }
 
     // ---------- 1) Pedido ("Esqueci minha senha") ----------
@@ -82,13 +84,12 @@ public class UsuarioService {
         OutboxUsuario outboxUsuario = new OutboxUsuario();
         outboxUsuario.setAggregateId(usuario.getId());
         outboxUsuario.setEventType(
-
-                redefinicao == Redefinicao.SENHA ?
-
-                        OutboxUsuarioEventType.REDEFINICAO_DE_SENHA : OutboxUsuarioEventType.REDEFINICAO_DE_EMAIL);
+            redefinicao == Redefinicao.SENHA ?
+            OutboxUsuarioEventType.REDEFINICAO_DE_SENHA : 
+            OutboxUsuarioEventType.REDEFINICAO_DE_EMAIL);
         outboxUsuario.setEmail(usuario.getEmail());
         outboxUsuario.setPayload(payload);
-        outboxUsuario.setToken(token);
+        //outboxUsuario.setToken(token);
         outboxUsuario.setStatus(OutboxUsuarioStatus.PENDENTE);
         outboxUsuarioRepository.save(outboxUsuario);
     }

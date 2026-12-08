@@ -13,8 +13,11 @@ import com.mnb.aea.exceptions.CPFJaExisteException;
 import com.mnb.aea.exceptions.UsuarioEmailNotFoundException;
 import com.mnb.aea.exceptions.UsuarioNotFoundException;
 import com.mnb.aea.exceptions.CandidatoNotFoundException;
+import com.mnb.aea.exceptions.CandidaturaInativaException;
 import com.mnb.aea.exceptions.ContaDesativadaException;
 import com.mnb.aea.exceptions.EmailJaExisteExcpetion;
+import com.mnb.aea.exceptions.ErroAoApagarCurriculoException;
+import com.mnb.aea.exceptions.ErroAoSalvarCurriculoException;
 import com.mnb.aea.exceptions.SolicitarRedefinicaoTipoErroException;
 
 @ControllerAdvice
@@ -107,6 +110,41 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
 
         return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
     }
+    
+    @ExceptionHandler(CandidaturaInativaException.class)
+    private ResponseEntity<ErrorResponse> candidaturaInativaHandler(CandidaturaInativaException exception) {
+        ErrorResponse errorResponse = new ErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(), // "Conflict"
+                exception.getMessage());
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
+    }
+   
+    @ExceptionHandler(ErroAoSalvarCurriculoException.class)
+    private ResponseEntity<ErrorResponse> erroAoSalvarCurriculoHandler(ErroAoSalvarCurriculoException exception) {
+        ErrorResponse errorResponse = new ErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(), // "Internal Server Error"
+                exception.getMessage());
+
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+    }
+
+    @ExceptionHandler(ErroAoApagarCurriculoException.class)
+    private ResponseEntity<ErrorResponse> erroAoApagarCurriculoHandler(ErroAoApagarCurriculoException exception) {
+        ErrorResponse errorResponse = new ErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(), // "Internal Server Error"
+                exception.getMessage());
+
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+    }
+
+
 
 
 }
