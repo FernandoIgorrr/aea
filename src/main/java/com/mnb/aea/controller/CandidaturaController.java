@@ -49,6 +49,11 @@ public class CandidaturaController {
         return ResponseEntity.ok(candidaturaService.listarIdsDasMinhasCandidaturas(usuario));
     }
 
+    @GetMapping("/minhas/abertas")
+    public ResponseEntity<List<UUID>> listarMinhasAbertas(@AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(candidaturaService.listarIdsDasMinhasCandidaturasAbertas(usuario));
+    }
+
     @DeleteMapping("/minhas/{anuncioId}")
     public ResponseEntity<Void> cancelar(
             @AuthenticationPrincipal Usuario usuario,

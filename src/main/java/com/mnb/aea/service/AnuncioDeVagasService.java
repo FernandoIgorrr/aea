@@ -1,5 +1,6 @@
 package com.mnb.aea.service;
 
+import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -10,20 +11,27 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.mnb.aea.domain.dto.AnuncioDeVagasCadastroDTO;
 import com.mnb.aea.domain.dto.AnuncioDeVagasDTO;
 import com.mnb.aea.domain.model.AnuncioDeVagas;
+import com.mnb.aea.domain.model.AnuncioStatus;
 import com.mnb.aea.domain.model.Area;
+import com.mnb.aea.domain.model.Candidatura;
 import com.mnb.aea.domain.model.Cidade;
 import com.mnb.aea.domain.model.Empregador;
 import com.mnb.aea.domain.model.TipoDeContrato;
 import com.mnb.aea.exceptions.AnuncioNotFoundException;
+import com.mnb.aea.exceptions.EncerrarAnuncioAtivoErroException;
 import com.mnb.aea.repository.AnuncioDeVagasRepository;
 import com.mnb.aea.repository.AreaRepository;
+import com.mnb.aea.repository.CandidaturaRepository;
 import com.mnb.aea.repository.CidadeRepository;
 import com.mnb.aea.repository.EmpregadorRepository;
 import com.mnb.aea.repository.TipoDeContratoRepository;
+import com.mnb.aea.utils.ArmazenamentoDeArquivos;
 
 import jakarta.transaction.Transactional;
 
@@ -34,21 +42,27 @@ public class AnuncioDeVagasService {
 
         private final AnuncioDeVagasRepository anuncioDeVagasRepository;
 
-        private final TipoDeContratoRepository tipoDeContratoRepository;
-        private final CidadeRepository cidadeRepository;
         private final AreaRepository areaRepository;
+        private final CidadeRepository cidadeRepository;
+        private final ArmazenamentoDeArquivos armazenamento;
         private final EmpregadorRepository empregadorRepository;
+        private final CandidaturaRepository candidaturaRepository;
+        private final TipoDeContratoRepository tipoDeContratoRepository;
 
         public AnuncioDeVagasService(AnuncioDeVagasRepository anuncioDeVagasRepository,
                         TipoDeContratoRepository tipoDeContratoRepository,
                         CidadeRepository cidadeRepository,
                         AreaRepository areaRepository,
-                        EmpregadorRepository empregadorRepository) {
+                        EmpregadorRepository empregadorRepository,
+                        ArmazenamentoDeArquivos armazenamento,
+                        CandidaturaRepository candidaturaRepository) {
                 this.anuncioDeVagasRepository = anuncioDeVagasRepository;
                 this.tipoDeContratoRepository = tipoDeContratoRepository;
                 this.cidadeRepository = cidadeRepository;
                 this.areaRepository = areaRepository;
                 this.empregadorRepository = empregadorRepository;
+                this.armazenamento = armazenamento;
+                this.candidaturaRepository = candidaturaRepository;
         }
 
         public List<AnuncioDeVagasDTO> buscar(String keyword, String city, String contractType) {
@@ -92,7 +106,7 @@ public class AnuncioDeVagasService {
                 anuncioDeVagas.setCidade(cidade);
                 anuncioDeVagas.setRemoto(dto.remoto());
                 anuncioDeVagas.setPublicadoEm(OffsetDateTime.now(ZoneOffset.UTC));
-                anuncioDeVagas.setAtivo(true);
+                anuncioDeVagas.setStatus(AnuncioStatus.ATIVO);
 
                 AnuncioDeVagas salvo = anuncioDeVagasRepository.save(anuncioDeVagas);
                 return AnuncioDeVagasDTO.fromEntity(salvo);
@@ -100,7 +114,15 @@ public class AnuncioDeVagasService {
 
         public List<AnuncioDeVagasDTO> listarVagasInativas() {
                 return anuncioDeVagasRepository
-                                .listarVagasInativas()
+                                .listarVagasPorStatus(AnuncioStatus.INATIVO)
+                                .stream()
+                                .map(AnuncioDeVagasDTO::fromEntity)
+                                .toList();
+        }
+
+        public List<AnuncioDeVagasDTO> listarVagasEncerradas() {
+                return anuncioDeVagasRepository
+                                .listarVagasPorStatus(AnuncioStatus.ENCERRADO)
                                 .stream()
                                 .map(AnuncioDeVagasDTO::fromEntity)
                                 .toList();
@@ -115,8 +137,7 @@ public class AnuncioDeVagasService {
         @Transactional
         public void desativarAnuncio(UUID anuncioId) {
                 this.anuncioDeVagasRepository.findById(anuncioId).ifPresentOrElse(anuncio -> {
-                        anuncio.setAtivo(false);
-
+                        anuncio.setStatus(AnuncioStatus.INATIVO);
                 }, () -> {
                         throw new AnuncioNotFoundException();
                 });
@@ -125,10 +146,47 @@ public class AnuncioDeVagasService {
         @Transactional
         public void ativarAnuncio(UUID anuncioId) {
                 this.anuncioDeVagasRepository.findById(anuncioId).ifPresentOrElse(anuncio -> {
-                        anuncio.setAtivo(true);
+                        anuncio.setStatus(AnuncioStatus.ATIVO);
 
                 }, () -> {
                         throw new AnuncioNotFoundException();
+                });
+        }
+
+        @Transactional
+        public void encerrarAnuncio(UUID anuncioId) {
+                var anuncio = anuncioDeVagasRepository.findById(anuncioId)
+                                .orElseThrow(AnuncioNotFoundException::new);
+
+                if (anuncio.getStatus() == AnuncioStatus.ATIVO) {
+                        throw new EncerrarAnuncioAtivoErroException(
+                                        "A vaga " + anuncio.getId() + " está ativa e não pode ser encerrada.");
+                }
+
+                var candidaturas = candidaturaRepository.findByAnuncioDeVagasId(anuncioId);
+
+                // guarda as chaves ANTES de apagar as linhas
+                List<String> chaves = candidaturas.stream()
+                                .map(Candidatura::getCurriculoChave)
+                                .filter(chave -> chave != null && !chave.isBlank())
+                                .toList();
+
+                // candidaturaRepository.deleteAll(candidaturas);
+                anuncio.setStatus(AnuncioStatus.ENCERRADO);
+
+                // os arquivos só saem do bucket depois que o banco confirmou
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                                for (String chave : chaves) {
+                                        try {
+                                                armazenamento.apagar(chave);
+                                        } catch (IOException | RuntimeException e) {
+                                                log.warn("Não foi possível apagar o currículo {} do anúncio {}", chave,
+                                                                anuncioId, e);
+                                        }
+                                }
+                        }
                 });
         }
 

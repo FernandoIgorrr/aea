@@ -114,7 +114,7 @@ public class CurriculoService {
 
     // Vazio se a candidatura não tem arquivo guardado.
     private Optional<Curriculo> montarCurriculo(Candidatura candidatura) {
-        String chave = candidatura.getCurriculoUrl(); // agora guarda a chave do S3, não um caminho de disco
+        String chave = candidatura.getCurriculoChave(); // agora guarda a chave do S3, não um caminho de disco
         if (chave == null || chave.isBlank()) {
             return Optional.empty();
         }

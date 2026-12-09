@@ -77,10 +77,12 @@ public class SecurityConfiguration {
                         
                         // ANUNCIOS DE VAGAS END POINTS
                         .requestMatchers(HttpMethod.GET, "/anuncios-de-vagas/inativas").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/anuncios-de-vagas/apagadas").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/anuncios-de-vagas/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/anuncios-de-vagas/cadastrar").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/anuncios-de-vagas/atualizar").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/anuncios-de-vagas/*/desativar").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/anuncios-de-vagas/*/encerrada").hasRole("ADMIN")
                         // .requestMatchers(HttpMethod.POST, "/auth/register").permitAll()
                 
                         .anyRequest().authenticated())

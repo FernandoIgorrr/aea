@@ -47,6 +47,11 @@ public class AnuncioDeVagasController {
     public List<AnuncioDeVagasDTO> listarVagasInativas() {
         return anuncioDeVagasService.listarVagasInativas();
     }
+    
+    @GetMapping("/encerradas")
+    public List<AnuncioDeVagasDTO> listarVagasEncerradas() {
+        return anuncioDeVagasService.listarVagasEncerradas();
+    }
 
     @GetMapping("/{id}")
     public AnuncioDeVagasDTO buscarPorId(@PathVariable UUID id) {
@@ -64,6 +69,14 @@ public class AnuncioDeVagasController {
     @PatchMapping("/{anuncioId}/ativar") // Rota final: PATCH /anuncios/{id}/ativar
     public ResponseEntity<Void> ativarAnuncio(@PathVariable UUID anuncioId) {
         anuncioDeVagasService.ativarAnuncio(anuncioId);
+        
+        // Retorna HTTP 204 No Content indicando que a operação deu certo e não precisa retornar corpo
+        return ResponseEntity.noContent().build();
+    }
+
+     @PatchMapping("/{anuncioId}/encerrar") // Rota final: PATCH /anuncios/{id}/encerrar
+    public ResponseEntity<Void> encerrarAnuncio(@PathVariable UUID anuncioId) {
+        anuncioDeVagasService.encerrarAnuncio(anuncioId);
         
         // Retorna HTTP 204 No Content indicando que a operação deu certo e não precisa retornar corpo
         return ResponseEntity.noContent().build();

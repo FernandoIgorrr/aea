@@ -5,6 +5,8 @@ import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -22,7 +24,7 @@ import lombok.Setter;
 @NoArgsConstructor
 public class AnuncioDeVagas {
 
- @Id
+    @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
@@ -59,7 +61,8 @@ public class AnuncioDeVagas {
     @Column(nullable = false)
     private OffsetDateTime publicadoEm;
 
-    @Column(nullable = false)
-    private Boolean ativo;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 7)
+    private AnuncioStatus status;
 
 }

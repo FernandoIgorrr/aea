@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.mnb.aea.exceptions.AnuncioNotFoundException;
+import com.mnb.aea.exceptions.EncerrarAnuncioAtivoErroException;
 import com.mnb.aea.exceptions.CPFJaExisteException;
 import com.mnb.aea.exceptions.UsuarioEmailNotFoundException;
 import com.mnb.aea.exceptions.UsuarioNotFoundException;
@@ -144,7 +145,14 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
     }
 
+    @ExceptionHandler(EncerrarAnuncioAtivoErroException.class)
+    private ResponseEntity<ErrorResponse> encerrarAnuncioAtivoHandler(EncerrarAnuncioAtivoErroException exception) {
+        ErrorResponse errorResponse = new ErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(), // "Bad Request"
+                exception.getMessage());
 
-
-
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+    }
 }

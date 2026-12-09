@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 import com.mnb.aea.domain.model.AnuncioDeVagas;
+import com.mnb.aea.domain.model.AnuncioStatus;
 
 
 public record AnuncioDeVagasDTO(
@@ -16,7 +17,7 @@ public record AnuncioDeVagasDTO(
         String tipoDeContrato,
         String empregador,
         OffsetDateTime publicadoEm,
-        Boolean ativo,
+        AnuncioStatus status,
         Double salario,
         Short quantidadeDeVagas
 
@@ -33,7 +34,7 @@ public record AnuncioDeVagasDTO(
                 anuncio.getTipoDeContrato().getNome(),
                 anuncio.getEmpregador().getNome(),
                 anuncio.getPublicadoEm(),
-                anuncio.getAtivo(),
+                anuncio.getStatus(),
                 anuncio.getSalario(),
                 anuncio.getQuantidadeDeVagas()
         );

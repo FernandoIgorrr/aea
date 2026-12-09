@@ -15,7 +15,7 @@ public record CandidaturaParaListarDTO (
         return new CandidaturaParaListarDTO(
                 candidatura.getId(),
                 CandidatoDTO.fromEntity(candidatura.getCandidato()),
-                candidatura.getCurriculoUrl(),
+                candidatura.getCurriculoChave(),
                 candidatura.getCriadoEm()
             
         );

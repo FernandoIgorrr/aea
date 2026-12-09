@@ -1,13 +1,14 @@
 package com.mnb.aea.domain.model;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.Objects;
 
 @Entity
@@ -30,7 +31,7 @@ public class Candidatura {
     private Candidato candidato;
 
     @Column(nullable = false, length = 500)
-    private String curriculoUrl;
+    private String curriculoChave;
 
     @Column(nullable = false, updatable = false)
     private OffsetDateTime criadoEm;
