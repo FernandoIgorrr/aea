@@ -1,7 +1,11 @@
 package com.mnb.aea.domain.dto;
 
+import java.util.Set;
+
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public record CandidatoAtualizarDTO(
     @NotBlank(message = "O nome é obrigatório")
@@ -16,6 +20,6 @@ public record CandidatoAtualizarDTO(
     @NotNull(message = "A cidade é obrigatória")
     Short cidadeId,
 
-    @NotNull(message = "A área de interesse é obrigatória")
-    Short areaDeInteresseId
+    @NotEmpty(message = "Selecione ao menos uma área de interesse") @Size(max = 10, message = "Selecione no máximo 10 áreas") 
+    Set<@NotNull Short> areasDeInteresseIds
 ) {}

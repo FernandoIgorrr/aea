@@ -1,6 +1,8 @@
 package com.mnb.aea.service;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.time.ZoneOffset;
 import java.time.OffsetDateTime;
@@ -32,6 +34,7 @@ import com.mnb.aea.utils.Redefinicao;
 import tools.jackson.databind.ObjectMapper;
 
 import com.mnb.aea.repository.CandidatoRepository;
+import com.mnb.aea.exceptions.AreaNotFoundException;
 import com.mnb.aea.exceptions.CPFJaExisteException;
 import com.mnb.aea.domain.dto.CandidatoCadastroDTO;
 import com.mnb.aea.domain.dto.CandidatoAtualizarDTO;
@@ -92,8 +95,9 @@ public class CandidatoService {
         Cidade cidade = cidadeRepository.findById(dto.cidadeId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cidade inválida"));
 
-        Area area = areaRepository.findById(dto.areaDeInteresseId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Área inválida"));
+        Set<Area> areas = buscarAreas(dto.areasDeInteresseIds());
+
+     
 
         // 1º: cria e salva o Usuario (login/autenticação)
         Usuario usuario = new Usuario(
@@ -112,7 +116,7 @@ public class CandidatoService {
                 dto.cpf(),
                 dto.telefone(),
                 cidade,
-                area,
+                areas,
                 // dto.curriculoUrl(),
                 OffsetDateTime.now(ZoneOffset.UTC));
         
@@ -134,6 +138,15 @@ public class CandidatoService {
         Candidato salvo = candidatoRepository.save(candidato);
         return CandidatoDTO.fromEntity(salvo);
     }
+
+    private Set<Area> buscarAreas(Set<Short> ids) {
+    Set<Area> areas = new HashSet<>(areaRepository.findAllById(ids));
+
+    if (areas.size() != ids.size()) {
+        throw new AreaNotFoundException();
+    }
+    return areas;
+}
 
     public List<CandidatoDTO> listar() {
         return candidatoRepository.findAll()
@@ -223,14 +236,14 @@ public class CandidatoService {
         Cidade cidade = cidadeRepository.findById(dto.cidadeId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cidade inválida"));
 
-        Area area = areaRepository.findById(dto.areaDeInteresseId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Área inválida"));
+         Set<Area> areas = buscarAreas(dto.areasDeInteresseIds());
+
 
         candidato.getUsuario().setNome(dto.nome());
         candidato.setCpf(dto.cpf());
         candidato.setTelefone(dto.telefone());
         candidato.setCidade(cidade);
-        candidato.setAreaDeInteresse(area);
+        candidato.setAreasDeInteresse(areas);
 
         Candidato salvo = candidatoRepository.save(candidato);
         return CandidatoDTO.fromEntity(salvo);
@@ -290,8 +303,8 @@ public class CandidatoService {
         Cidade cidade = cidadeRepository.findById(dto.cidadeId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cidade inválida"));
 
-        Area area = areaRepository.findById(dto.areaDeInteresseId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Área inválida"));
+        Set<Area> areas = buscarAreas(dto.areasDeInteresseIds());
+
 
          if (usuarioRepository.existsByEmail(dto.email()) && !dto.email().equals(candidato.getUsuario().getEmail())) {
             throw new EmailJaExisteExcpetion();
@@ -304,7 +317,7 @@ public class CandidatoService {
         candidato.setCpf(dto.cpf());
         candidato.setTelefone(dto.telefone());
         candidato.setCidade(cidade);
-        candidato.setAreaDeInteresse(area);
+        candidato.setAreasDeInteresse(areas);
         candidato.getUsuario().setEmail(dto.email());
 
         var log = new LogAminAction();

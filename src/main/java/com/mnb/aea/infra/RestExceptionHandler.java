@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.mnb.aea.exceptions.AnuncioNotFoundException;
+import com.mnb.aea.exceptions.AreaNotFoundException;
 import com.mnb.aea.exceptions.EncerrarAnuncioAtivoErroException;
 import com.mnb.aea.exceptions.CPFJaExisteException;
 import com.mnb.aea.exceptions.UsuarioEmailNotFoundException;
@@ -23,6 +24,9 @@ import com.mnb.aea.exceptions.SolicitarRedefinicaoTipoErroException;
 
 @ControllerAdvice
 public class RestExceptionHandler extends ResponseEntityExceptionHandler {
+
+    //private static final Logger log = LoggerFactory.getLogger(com.mnb.aea.infra.RestExceptionHandler.class);
+
 
     @ExceptionHandler(AnuncioNotFoundException.class)
     private ResponseEntity<ErrorResponse> anuncioNotFoundHandler(AnuncioNotFoundException exception) {
@@ -147,6 +151,16 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(EncerrarAnuncioAtivoErroException.class)
     private ResponseEntity<ErrorResponse> encerrarAnuncioAtivoHandler(EncerrarAnuncioAtivoErroException exception) {
+        ErrorResponse errorResponse = new ErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.BAD_REQUEST.value(),
+                HttpStatus.BAD_REQUEST.getReasonPhrase(), // "Bad Request"
+                exception.getMessage());
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+    }
+    @ExceptionHandler(AreaNotFoundException.class)
+    private ResponseEntity<ErrorResponse> areaNotFoundHandler(AreaNotFoundException exception) {
         ErrorResponse errorResponse = new ErrorResponse(
                 LocalDateTime.now(),
                 HttpStatus.BAD_REQUEST.value(),

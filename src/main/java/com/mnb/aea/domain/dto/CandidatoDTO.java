@@ -1,7 +1,10 @@
 package com.mnb.aea.domain.dto;
 
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
+import com.mnb.aea.domain.model.Area;
 import com.mnb.aea.domain.model.Candidato;
 
 public record CandidatoDTO(
@@ -12,7 +15,7 @@ public record CandidatoDTO(
         String email,
         String telefone,
         String cidade,
-        String areaDeInteresse,
+        Set<String> areasDeInteresse,
         boolean ativo
 ) {
 
@@ -25,7 +28,7 @@ public record CandidatoDTO(
                 candidato.getUsuario().getEmail(),
                 candidato.getTelefone(),
                 candidato.getCidade().getNome(),
-                candidato.getAreaDeInteresse().getNome(),
+                candidato.getAreasDeInteresse().stream().map(Area::getNome).collect(Collectors.toSet()),
                 candidato.getUsuario().isAtivo()
         );
     }

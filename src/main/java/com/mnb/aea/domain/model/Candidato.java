@@ -1,6 +1,8 @@
 package com.mnb.aea.domain.model;
 
 import java.time.OffsetDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 import com.mnb.aea.domain.usuario.Usuario;
 
@@ -10,6 +12,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import lombok.AllArgsConstructor;
@@ -41,12 +45,12 @@ public class Candidato {
     @JoinColumn(name = "cidade_id", nullable = false)
     private Cidade cidade;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "area_id", nullable = false)
-    private Area areaDeInteresse;
+    @ManyToMany
+    @JoinTable(name = "candidato_area", joinColumns = @JoinColumn(name = "candidato_id"), inverseJoinColumns = @JoinColumn(name = "area_id"))
+    private Set<Area> areasDeInteresse = new HashSet<>();
 
     // Caminho/URL onde o arquivo do currículo (PDF) está armazenado
-    //private String curriculoUrl;
+    // private String curriculoUrl;
 
     @Column(nullable = false)
     private OffsetDateTime criadoEm;

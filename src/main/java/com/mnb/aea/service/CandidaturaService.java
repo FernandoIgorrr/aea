@@ -17,6 +17,9 @@ import com.mnb.aea.repository.CandidaturaApagadaRepository;
 import com.mnb.aea.repository.CandidaturaRepository;
 import com.mnb.aea.utils.ArmazenamentoDeArquivos;
 
+import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.services.s3.model.S3Exception;
+
 import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -85,10 +88,23 @@ public class CandidaturaService {
         // 1º sobe o arquivo (o salvar já valida que é PDF)
         String chave;
         try {
-            chave = armazenamento.salvar(curriculo);
-        } catch (IOException e) {
-            throw new ErroAoSalvarCurriculoException();
-        }
+    chave = armazenamento.salvar(curriculo);
+
+} catch (S3Exception e) {
+    // o servidor respondeu com erro: bucket, permissão, credencial...
+    log.error("Armazenamento recusou o arquivo: status={}, codigo={}",
+            e.statusCode(), e.awsErrorDetails().errorCode(), e);
+    throw new ErroAoSalvarCurriculoException("Não foi possível salvar o currículo", e);
+
+} catch (SdkException e) {
+    // não chegou a ser respondido: rede, timeout, credencial ausente, configuração
+    log.error("Falha de comunicação com o armazenamento", e);
+    throw new ErroAoSalvarCurriculoException("Não foi possível salvar o currículo", e);
+
+} catch (IOException e) {
+    log.error("Falha ao ler o arquivo enviado", e);
+    throw new ErroAoSalvarCurriculoException("Não foi possível salvar o currículo", e);
+}
 
         // Se o banco falhar daqui em diante, apaga o arquivo para ele não ficar órfão
         // no bucket.
